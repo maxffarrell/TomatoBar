@@ -205,7 +205,7 @@ private struct SoundsView: View {
     }
 }
 
-private enum ChildView: CaseIterable {
+private enum ChildView: Int, CaseIterable {
     case intervals, settings, sounds
 
     var title: String {
@@ -223,17 +223,16 @@ private enum ChildView: CaseIterable {
 private struct PopoverTabPicker: View {
     @Binding var selection: ChildView
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Namespace private var selectionNamespace
+    @Environment(\.layoutDirection) private var layoutDirection
+
+    private let tabHeight: CGFloat = 29
 
     var body: some View {
         if #available(macOS 26.0, *) {
             GlassEffectContainer {
-                HStack(spacing: 0) {
-                    ForEach(ChildView.allCases, id: \.self) { tab in
-                        glassTab(tab)
-                    }
-                }
-                .padding(3)
+                glassTabs
+                    .frame(height: tabHeight)
+                    .padding(3)
             }
             .background(Color.primary.opacity(0.07), in: Capsule())
         } else {
@@ -249,31 +248,39 @@ private struct PopoverTabPicker: View {
     }
 
     @available(macOS 26.0, *)
-    private func glassTab(_ tab: ChildView) -> some View {
-        let isSelected = selection == tab
+    private var glassTabs: some View {
+        GeometryReader { geometry in
+            let tabWidth = geometry.size.width / CGFloat(ChildView.allCases.count)
+            let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
 
-        return Button {
-            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
-                selection = tab
-            }
-        } label: {
-            let label = Text(tab.title)
-                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: 29)
-                .contentShape(Capsule())
+            ZStack(alignment: .leading) {
+                Color.clear
+                    .frame(width: tabWidth, height: tabHeight)
+                    .glassEffect(.regular, in: .capsule)
+                    .offset(x: tabWidth * CGFloat(selection.rawValue) * direction)
+                    .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85),
+                               value: selection)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
 
-            if isSelected {
-                label
-                    .glassEffect(.regular.interactive(), in: .capsule)
-                    .glassEffectID("selection", in: selectionNamespace)
-            } else {
-                label.foregroundStyle(.secondary)
+                HStack(spacing: 0) {
+                    ForEach(ChildView.allCases, id: \.self) { tab in
+                        Button {
+                            selection = tab
+                        } label: {
+                            Text(tab.title)
+                                .font(.system(size: 12, weight: .medium))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .frame(width: tabWidth, height: tabHeight)
+                                .contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selection == tab ? .isSelected : [])
+                    }
+                }
             }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
