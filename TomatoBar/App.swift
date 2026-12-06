@@ -28,12 +28,14 @@ struct TBApp: App {
 }
 
 class TBStatusItem: NSObject, NSApplicationDelegate {
+    private var timer: TBTimer?
     private var panel: TBPopoverPanel?
     private var statusBarItem: NSStatusItem?
     private var eventMonitor: Any?
+    private var appActivationObserver: NSObjectProtocol?
     static var shared: TBStatusItem!
 
-    func applicationDidFinishLaunching(_: Notification) {
+    func applicationWillFinishLaunching(_: Notification) {
         statusBarItem = NSStatusBar.system.statusItem(
             withLength: NSStatusItem.variableLength
         )
@@ -41,7 +43,8 @@ class TBStatusItem: NSObject, NSApplicationDelegate {
         setIcon(name: .idle)
         statusBarItem?.button?.target = self
         statusBarItem?.button?.action = #selector(TBStatusItem.togglePopover(_:))
-        statusBarItem?.button?.sendAction(on: [.leftMouseDown, .rightMouseDown])
+        statusBarItem?.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        timer = TBTimer()
     }
 
     func setTitle(title: String?) {
@@ -64,14 +67,14 @@ class TBStatusItem: NSObject, NSApplicationDelegate {
     }
 
     func showPopover(_: Any?) {
-        guard let button = statusBarItem?.button else {
+        guard let button = statusBarItem?.button, let timer else {
             return
         }
 
         if panel == nil {
-            let rootView = TBPopoverView()
+            let rootView = TBPopoverView(timer: timer)
                 .frame(width: popoverSize.width, height: popoverSize.height)
-                .background(.regularMaterial)
+                .background(PopoverBackground())
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
                 .modifier(TomatoAccentModifier())
             let hostingView = NSHostingView(rootView: rootView)
@@ -83,16 +86,24 @@ class TBStatusItem: NSObject, NSApplicationDelegate {
             return
         }
 
-        NSApp.activate(ignoringOtherApps: true)
         panel.setFrame(originFrame(alignedTo: button), display: false)
         panel.makeKeyAndOrderFront(nil)
         statusBarItem?.button?.highlight(true)
         statusBarItem?.button?.needsDisplay = true
         startEventMonitor()
+        appActivationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.closePopover(nil)
+        }
     }
 
     func closePopover(_ sender: Any?) {
         stopEventMonitor()
+        if let appActivationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(appActivationObserver)
+            self.appActivationObserver = nil
+        }
         panel?.orderOut(sender)
         statusBarItem?.button?.highlight(false)
         statusBarItem?.button?.needsDisplay = true
@@ -158,7 +169,7 @@ private final class TBPopoverPanel: NSPanel {
     init(contentView: NSView) {
         super.init(
             contentRect: NSRect(origin: .zero, size: popoverSize),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -179,6 +190,16 @@ private final class TBPopoverPanel: NSPanel {
 
     override var canBecomeMain: Bool {
         true
+    }
+}
+
+private struct PopoverBackground: View {
+    var body: some View {
+        if #available(macOS 12.0, *) {
+            Rectangle().fill(.regularMaterial)
+        } else {
+            Color(NSColor.windowBackgroundColor)
+        }
     }
 }
 

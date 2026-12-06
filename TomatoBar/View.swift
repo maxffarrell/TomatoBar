@@ -205,85 +205,80 @@ private struct SoundsView: View {
     }
 }
 
-private enum ChildView {
+private enum ChildView: CaseIterable {
     case intervals, settings, sounds
+
+    var title: String {
+        switch self {
+        case .intervals:
+            NSLocalizedString("TBPopoverView.intervals.label", comment: "Intervals label")
+        case .settings:
+            NSLocalizedString("TBPopoverView.settings.label", comment: "Settings label")
+        case .sounds:
+            NSLocalizedString("TBPopoverView.sounds.label", comment: "Sounds label")
+        }
+    }
 }
 
-private struct GlassTabBar: View {
+private struct PopoverTabPicker: View {
     @Binding var selection: ChildView
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Namespace private var selectionNamespace
 
     var body: some View {
         if #available(macOS 26.0, *) {
             GlassEffectContainer {
-                tabs
+                HStack(spacing: 0) {
+                    ForEach(ChildView.allCases, id: \.self) { tab in
+                        glassTab(tab)
+                    }
+                }
+                .padding(3)
             }
+            .background(Color.primary.opacity(0.07), in: Capsule())
         } else {
-            tabs
+            Picker("", selection: $selection) {
+                ForEach(ChildView.allCases, id: \.self) { tab in
+                    Text(tab.title).tag(tab)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.segmented)
+            .frame(maxWidth: .infinity)
         }
     }
 
-    private var tabs: some View {
-        HStack(spacing: 0) {
-            tab(.intervals, title: NSLocalizedString("TBPopoverView.intervals.label",
-                                                     comment: "Intervals label"))
-            tab(.settings, title: NSLocalizedString("TBPopoverView.settings.label",
-                                                    comment: "Settings label"))
-            tab(.sounds, title: NSLocalizedString("TBPopoverView.sounds.label",
-                                                  comment: "Sounds label"))
-        }
-        .padding(4)
-        .frame(maxWidth: .infinity)
-        .liquidGlassPanel(cornerRadius: 18, interactive: true)
-        .animation(.snappy(duration: 0.18), value: selection)
-    }
+    @available(macOS 26.0, *)
+    private func glassTab(_ tab: ChildView) -> some View {
+        let isSelected = selection == tab
 
-    private func tab(_ childView: ChildView, title: String) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.18)) {
-                selection = childView
+        return Button {
+            withAnimation(reduceMotion ? nil : .snappy(duration: 0.25)) {
+                selection = tab
             }
         } label: {
-            ZStack {
-                if selection == childView {
-                    selectedTabBackground
-                        .matchedGeometryEffect(id: "selectedTab", in: selectionNamespace)
-                }
+            let label = Text(tab.title)
+                .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 29)
+                .contentShape(Capsule())
 
-                Text(title)
-                    .font(.system(size: 12, weight: selection == childView ? .semibold : .regular))
-                    .foregroundColor(selection == childView ? .primary : .primary.opacity(0.82))
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
+            if isSelected {
+                label
+                    .glassEffect(.regular.interactive(), in: .capsule)
+                    .glassEffectID("selection", in: selectionNamespace)
+            } else {
+                label.foregroundStyle(.secondary)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .animation(.snappy(duration: 0.18), value: selection)
-    }
-
-    private var selectedTabBackground: some View {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-            .fill(Color(red: 0.55, green: 0.18, blue: 0.16).opacity(0.24))
-            .modifier(ActiveTabGlass())
-    }
-}
-
-private struct ActiveTabGlass: ViewModifier {
-    @ViewBuilder
-    func body(content: Content) -> some View {
-        if #available(macOS 26.0, *) {
-            content
-                .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 14))
-        } else {
-            content.cornerRadius(14)
-        }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 
 struct TBPopoverView: View {
-    @ObservedObject var timer = TBTimer()
+    @ObservedObject var timer: TBTimer
     @State private var buttonHovered = false
     @State private var activeChildView = ChildView.intervals
 
@@ -309,7 +304,7 @@ struct TBPopoverView: View {
             .modifier(PrimaryActionButton())
             .keyboardShortcut(.defaultAction)
 
-            GlassTabBar(selection: $activeChildView)
+            PopoverTabPicker(selection: $activeChildView)
 
             Group {
                 switch activeChildView {
