@@ -9,7 +9,7 @@ extension NSImage.Name {
 }
 
 private let digitFont = NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
-private let popoverSize = NSSize(width: 252, height: 332)
+private let popoverSize = NSSize(width: 270, height: 332)
 private let tomatoAccentColor = Color(NSColor.systemRed)
 
 @main
