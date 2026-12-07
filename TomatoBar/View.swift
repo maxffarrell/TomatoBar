@@ -205,7 +205,7 @@ private struct SoundsView: View {
     }
 }
 
-private enum ChildView: Int, CaseIterable {
+private enum ChildView: CaseIterable {
     case intervals, settings, sounds
 
     var title: String {
@@ -222,81 +222,31 @@ private enum ChildView: Int, CaseIterable {
 
 private struct PopoverTabPicker: View {
     @Binding var selection: ChildView
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.layoutDirection) private var layoutDirection
-
-    private let tabHeight: CGFloat = 29
 
     var body: some View {
-        if #available(macOS 26.0, *) {
-            GlassEffectContainer {
-                glassTabs
-                    .frame(height: tabHeight)
-                    .padding(3)
-            }
-            .background(Color.primary.opacity(0.10), in: Capsule())
-        } else {
-            Picker("", selection: $selection) {
-                ForEach(ChildView.allCases, id: \.self) { tab in
-                    Text(tab.title).tag(tab)
-                }
-            }
+        styledPicker
             .labelsHidden()
-            .pickerStyle(.segmented)
             .frame(maxWidth: .infinity)
-        }
     }
 
-    @available(macOS 26.0, *)
-    private var glassTabs: some View {
-        GeometryReader { geometry in
-            let tabWidth = geometry.size.width / CGFloat(ChildView.allCases.count)
-            let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
-
-            ZStack(alignment: .leading) {
-                selectionBubble(tabWidth: tabWidth)
-                    .offset(x: tabWidth * CGFloat(selection.rawValue) * direction)
-                    .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.88),
-                               value: selection)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-
-                HStack(spacing: 0) {
-                    ForEach(ChildView.allCases, id: \.self) { tab in
-                        Button {
-                            selection = tab
-                        } label: {
-                            Text(tab.title)
-                                .font(.system(size: 12, weight: .medium))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.8)
-                                .frame(width: tabWidth, height: tabHeight)
-                                .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityAddTraits(selection == tab ? .isSelected : [])
-                    }
-                }
-            }
+    @ViewBuilder
+    private var styledPicker: some View {
+#if compiler(>=6.4)
+        if #available(macOS 27.0, *) {
+            picker.pickerStyle(.tabs)
+                .controlSize(.large)
+        } else {
+            picker.pickerStyle(.segmented)
         }
+#else
+        picker.pickerStyle(.segmented)
+#endif
     }
 
-    @available(macOS 26.0, *)
-    private func selectionBubble(tabWidth: CGFloat) -> some View {
-        KeyframeAnimator(initialValue: CGFloat.zero, trigger: selection) { amount in
-            let lift = reduceMotion ? 0 : min(max(amount, 0), 1)
-
-            Capsule()
-                .fill(Color.primary.opacity(0.12 * (1 - lift)))
-                .frame(width: tabWidth - 4 + 12 * lift, height: tabHeight - 1 + 10 * lift)
-                .glassEffect(.regular, in: .capsule)
-                .frame(width: tabWidth, height: tabHeight)
-                .offset(y: -4 * lift)
-        } keyframes: { _ in
-            KeyframeTrack(\.self) {
-                CubicKeyframe(1, duration: 0.11)
-                CubicKeyframe(0.85, duration: 0.10)
-                CubicKeyframe(0, duration: 0.17)
+    private var picker: some View {
+        Picker("", selection: $selection) {
+            ForEach(ChildView.allCases, id: \.self) { tab in
+                Text(tab.title).tag(tab)
             }
         }
     }
