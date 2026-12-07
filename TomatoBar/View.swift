@@ -234,7 +234,7 @@ private struct PopoverTabPicker: View {
                     .frame(height: tabHeight)
                     .padding(3)
             }
-            .background(Color.primary.opacity(0.07), in: Capsule())
+            .background(Color.primary.opacity(0.10), in: Capsule())
         } else {
             Picker("", selection: $selection) {
                 ForEach(ChildView.allCases, id: \.self) { tab in
@@ -254,11 +254,9 @@ private struct PopoverTabPicker: View {
             let direction: CGFloat = layoutDirection == .rightToLeft ? -1 : 1
 
             ZStack(alignment: .leading) {
-                Color.clear
-                    .frame(width: tabWidth, height: tabHeight)
-                    .glassEffect(.regular, in: .capsule)
+                selectionBubble(tabWidth: tabWidth)
                     .offset(x: tabWidth * CGFloat(selection.rawValue) * direction)
-                    .animation(reduceMotion ? nil : .spring(response: 0.32, dampingFraction: 0.85),
+                    .animation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.88),
                                value: selection)
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
@@ -279,6 +277,26 @@ private struct PopoverTabPicker: View {
                         .accessibilityAddTraits(selection == tab ? .isSelected : [])
                     }
                 }
+            }
+        }
+    }
+
+    @available(macOS 26.0, *)
+    private func selectionBubble(tabWidth: CGFloat) -> some View {
+        KeyframeAnimator(initialValue: CGFloat.zero, trigger: selection) { amount in
+            let lift = reduceMotion ? 0 : min(max(amount, 0), 1)
+
+            Capsule()
+                .fill(Color.primary.opacity(0.12 * (1 - lift)))
+                .frame(width: tabWidth - 4 + 12 * lift, height: tabHeight - 1 + 10 * lift)
+                .glassEffect(.regular, in: .capsule)
+                .frame(width: tabWidth, height: tabHeight)
+                .offset(y: -4 * lift)
+        } keyframes: { _ in
+            KeyframeTrack(\.self) {
+                CubicKeyframe(1, duration: 0.11)
+                CubicKeyframe(0.85, duration: 0.10)
+                CubicKeyframe(0, duration: 0.17)
             }
         }
     }
