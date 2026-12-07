@@ -260,6 +260,16 @@ struct TBPopoverView: View {
     private var startLabel = NSLocalizedString("TBPopoverView.start.label", comment: "Start label")
     private var stopLabel = NSLocalizedString("TBPopoverView.stop.label", comment: "Stop label")
 
+    private var tabSelection: Binding<ChildView> {
+        Binding {
+            activeChildView
+        } set: { tab in
+            guard tab != activeChildView else { return }
+            TBStatusItem.shared.endPopoverTextEditing()
+            activeChildView = tab
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Button {
@@ -279,20 +289,21 @@ struct TBPopoverView: View {
             .modifier(PrimaryActionButton())
             .keyboardShortcut(.defaultAction)
 
-            PopoverTabPicker(selection: $activeChildView)
+            PopoverTabPicker(selection: tabSelection)
 
-            Group {
-                switch activeChildView {
-                case .intervals:
-                    IntervalsView().environmentObject(timer)
-                case .settings:
-                    SettingsView().environmentObject(timer)
-                case .sounds:
-                    SoundsView().environmentObject(timer.player)
+            ZStack {
+                ForEach(ChildView.allCases, id: \.self) { tab in
+                    let isSelected = activeChildView == tab
+                    pane(for: tab)
+                        .opacity(isSelected ? 1 : 0)
+                        .allowsHitTesting(isSelected)
+                        .accessibilityHidden(!isSelected)
+                        .disabled(!isSelected)
                 }
             }
             .frame(height: 150)
             .liquidGlassPanel()
+            .animation(nil, value: activeChildView)
 
             VStack(spacing: 2) {
                 Button {
@@ -345,6 +356,18 @@ struct TBPopoverView: View {
 //            .frame(width: 240, height: 276)
             .frame(height: 308)
             .padding(12)
+    }
+
+    @ViewBuilder
+    private func pane(for tab: ChildView) -> some View {
+        switch tab {
+        case .intervals:
+            IntervalsView().environmentObject(timer)
+        case .settings:
+            SettingsView().environmentObject(timer)
+        case .sounds:
+            SoundsView().environmentObject(timer.player)
+        }
     }
 }
 

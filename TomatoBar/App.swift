@@ -109,6 +109,14 @@ class TBStatusItem: NSObject, NSApplicationDelegate {
         statusBarItem?.button?.needsDisplay = true
     }
 
+    func endPopoverTextEditing() {
+        guard let panel, let editor = panel.firstResponder as? NSTextView, editor.isFieldEditor else {
+            return
+        }
+
+        panel.endEditing(for: nil)
+    }
+
     @objc func togglePopover(_ sender: Any?) {
         if panel?.isVisible == true {
             closePopover(sender)
