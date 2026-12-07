@@ -21,6 +21,7 @@ class TBTimer: ObservableObject {
     @Published var timeLeftString: String = ""
     @Published var timer: DispatchSourceTimer?
 
+    @MainActor
     init() {
         /*
          * State diagram
